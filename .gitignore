@@ -1,0 +1,25 @@
+# Visual Studio / MSBuild / .NET build outputs
+bin/
+obj/
+.vs/
+x64/
+Debug/
+Release/
+*.user
+*.suo
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.obj
+*.iobj
+*.ipdb
+*.tlog
+*.log
+
+# Temporary verification BMPs (reproducible via GreenScreenApp.exe --verify)
+benchmarks/*.bmp
+benchmarks/verify_*.txt
+
+# Large 4K BMPs (optional - reproducible via test generator; S, M and Edge sets remain tracked)
+test_images/L_3840x2160_*.bmp

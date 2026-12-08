@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <OutputPath>..\bin\x64\$(Configuration)\</OutputPath>
+  </PropertyGroup>
+
+  <Target Name="CopyNativeDlls" AfterTargets="Build">
+    <PropertyGroup>
+      <NativeBinDir>$(MSBuildProjectDirectory)\..\bin\x64\$(Configuration)\</NativeBinDir>
+    </PropertyGroup>
+    <Copy SourceFiles="$(NativeBinDir)GreenScreenCpp.dll"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(NativeBinDir)GreenScreenCpp.dll') and '$(NativeBinDir)' != '$(OutDir)'" />
+    <Copy SourceFiles="$(NativeBinDir)GreenScreenAsm.dll"
+          DestinationFolder="$(OutDir)"
+          SkipUnchangedFiles="true"
+          Condition="Exists('$(NativeBinDir)GreenScreenAsm.dll') and '$(NativeBinDir)' != '$(OutDir)'" />
+  </Target>
+
+</Project>
