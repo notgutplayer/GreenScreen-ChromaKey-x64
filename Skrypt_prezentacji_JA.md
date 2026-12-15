@@ -1,150 +1,136 @@
 # Skrypt wystąpienia: Green Screen / Chroma Key Remover (Języki Asemblerowe)
 
-**Docelowy czas wystąpienia:** 8–10 minut (ok. 30–45 s na slajd + ok. 1,5–2 min pokaz na żywo)  
-**Plik prezentacji:** `Prezentacja_GreenScreen_JA.pptx`  
-**Aplikacja do dema:** `bin\x64\Release\GreenScreenApp.exe` (uruchamiana bezpośrednio z Eksploratora, bez Visual Studio)  
-**Obrazy do dema:** `test_images\M_1920x1080_greenscreen.bmp`, `test_images\M_1920x1080_tlo.bmp` oraz `test_images\Edge_1001x703_*.bmp`
+**Styl:** naturalny, swobodny, biznesowo-techniczny (bez „łamania języka” na nazwach instrukcji asemblerowych).  
+**Docelowy czas:** 8–10 minut (ok. 30–40 s na slajd + ok. 1,5 min pokaz na żywo).  
+**Aplikacja do dema:** `bin\x64\Release\GreenScreenApp.exe`  
+**Obrazy do dema:** `test_images\M_1920x1080_greenscreen.bmp` i `test_images\M_1920x1080_tlo.bmp`
 
 ---
 
 ## Slajd 1 — Slajd tytułowy (~20 s)
-**Na co wskazać:** tytuł projektu i podtytuł (`C++ /O2 vs MASM AVX2`).  
+**Na co wskazać:** tytuł projektu.  
 **Co mówić:**
-> „Dzień dobry Państwu. Nazywam się Paweł Kłosek i chciałbym przedstawić mój projekt z przedmiotu Języki Asemblerowe: aplikację do usuwania zielonego tła z obrazu, czyli Green Screen / Chroma Key Remover. Projekt został zrealizowany w architekturze x64 jako aplikacja okienkowa w C# WinForms, która wywołuje i porównuje wydajnościowo dwie równoważne biblioteki DLL: wysokopoziomową w C++ skompilowaną z optymalizacją `/O2` oraz niskopoziomową napisaną w 64-bitowym asemblerze MASM z wykorzystaniem instrukcji wektorowych AVX2. Aplikacja wraz z obiema bibliotekami jest już w pełni działająca, więc w trakcie prezentacji pokażę również demo na żywo oraz rzeczywiste wyniki pomiarów czasowych.”
+> „Dzień dobry. Nazywam się Paweł Kłosek i przedstawię mój projekt z Języków Asemblerowych — aplikację do usuwania zielonego tła z obrazu, czyli Green Screen / Chroma Key Remover. Program napisałem w C# jako aplikację okienkową na Windowsa, a samo przetwarzanie obrazu realizują dwie zamienne biblioteki: jedna w C++, a druga w 64-bitowym Asemblerze z wektoryzacją AVX2. Ponieważ całość już działa, pokażę dziś również krótkie demo i realne wyniki czasowe.”
 
 ---
 
-## Slajd 2 — Agenda (~20 s)
-**Na co wskazać:** krótki ruch ręką/wskaźnikiem od punktu 01 do 06.  
+## Slajd 2 — Agenda (~15 s)
+**Na co wskazać:** szybkie przejście wzrokiem/ręką po 6 punktach.  
 **Co mówić:**
-> „Przejdźmy krótko przez plan wystąpienia. Zacznę od kontekstu biznesowego i wymagań wydajnościowych stawianych algorytmom Chroma Key. Następnie omówię architekturę rozwiązania, układ danych 24-bit BGR oraz matematykę algorytmu i sposób jego zwektoryzowania w AVX2. Potem przedstawię interfejs aplikacji, zrobię krótki pokaz działania na żywo, a na koniec przeanalizuję rzeczywiste zależności czasowe dla 1 do 64 wątków oraz wyciągnę wnioski inżynierskie.”
+> „Na początek krótko opowiem, po co w ogóle taka aplikacja i jakie są wymagania wydajnościowe. Potem pokażę architekturę projektu i ogólną zasadę działania algorytmu — zarówno matematykę, jak i pomysł na przyspieszenie w Asemblerze. Następnie omówię interfejs, uruchomię aplikację na żywo, a na koniec porównamy czasy wykonania i wyciągniemy wnioski.”
 
 ---
 
-## Slajd 3 — Kontekst biznesowy i potrzeba aplikacji (~40 s)
-**Na co wskazać:** najpierw lewa kolumna (zastosowania), potem trzy kafelki po prawej: **`16,6 ms`**, **`74,65 MB`** i **`8 pikseli / krok`**.  
+## Slajd 3 — Kontekst biznesowy i potrzeba aplikacji (~35 s)
+**Na co wskazać:** kafelki po prawej: **`16,6 ms`**, **`74,65 MB`** i **`8 pikseli naraz`**.  
 **Co mówić:**
-> „Usuwanie zielonego tła to dziś standard nie tylko w studiach telewizyjnych, ale także w streamingu, e-learningu i wideokonferencjach. Z biznesowego i użytkowego punktu widzenia kluczowy jest tutaj czas reakcji — przy płynności 60 klatek na sekundę cały budżet na jedną klatkę wynosi zaledwie **16,6 milisekundy**, a w tym czasie trzeba jeszcze obraz zdekodować, przetworzyć i zakodować ponownie.  
-> Proszę spojrzeć na prawą stronę slajdu: jedna klatka 4K w formacie 24-bit BGR to prawie 25 MB, czyli przy odczycie pierwszego planu, tła i zapisie wyniku procesor musi przerzucić przez pamięć RAM aż **74,65 MB** danych. Dlatego przetwarzanie piksel po pikselu jest nieefektywne, a wykorzystanie 256-bitowych rejestrów wektorowych AVX2 pozwala przetwarzać po **8 pikseli naraz**, bez instrukcji warunkowych.”
+> „Usuwanie zielonego tła kojarzy się głównie ze studiem telewizyjnym, ale dziś używa się go codziennie w streamingu, na wideokonferencjach czy w materiałach edukacyjnych. Z punktu widzenia użytkownika kluczowa jest płynność — przy 60 klatkach na sekundę mamy tylko **16,6 milisekundy** na całą klatkę, więc sama podmiana tła powinna zająć co najwyżej kilka milisekund.  
+> W rozdzielczości 4K jedna klatka to aż **74,65 MB** danych przesyłanych przez pamięć — bo czytamy pierwszy plan, czytamy nowe tło i zapisujemy wynik. Dlatego klasyczne sprawdzanie piksel po pikselu jest wolne, a wykorzystanie instrukcji wektorowych w Asemblerze pozwala przetwarzać po **8 pikseli naraz**.”
 
 ---
 
-## Slajd 4 — Cel projektu i oczekiwany efekt (~35 s)
-**Na co wskazać:** trzy kafelki przepływu (`Foreground → Background → Output`) i zielony pasek na dole.  
+## Slajd 4 — Cel projektu i oczekiwany efekt (~30 s)
+**Na co wskazać:** trzy kroki przepływu (`Pierwszy plan → Nowe tło → Gotowy obraz`).  
 **Co mówić:**
-> „Celem projektu było stworzenie aplikacji Windows x64, która rzetelnie porówna C++ z asemblerem na dokładnie tych samych danych. Założenia techniczne były rygorystyczne: pracujemy wyłącznie na surowych danych 24-bitowych BGR — bez sztucznego dodawania kanału alfa i bez rozbijania obrazu na osobne tablice R, G, B. Jeśli wczytane tło ma inny rozmiar niż obraz z green screenem, aplikacja automatycznie je skaluje przed rozpoczęciem pomiaru czasu.  
-> Dodatkowo obie biblioteki muszą dawać wynik w **100% identyczny bit-w-bit**, co weryfikujemy poleceniem `FC /B` również dla szerokości niepodzielnych przez 4.”
+> „Celem projektu było stworzenie wygodnej aplikacji, która pozwala podmienić zielone tło i rzetelnie zmierzyć różnicę między C++ a Asemblerem. Użytkownik wczytuje dwa zdjęcia — jeśli nowe tło ma inny rozmiar, program sam je dopasowuje przed pomiarem czasu. Pracujemy bezpośrednio na surowych, 24-bitowych danych obrazu, bez niepotrzebnego przerabiania formatu, a obie biblioteki muszą dawać dokładnie taki sam wynik.”
 
 ---
 
-## Slajd 5 — Architektura solucji i format 24-bit BGR (~45 s)
-**Na co wskazać:** lewy schemat 3 projektów (`GreenScreenApp` → `P/Invoke` → `Cpp` i `Asm`), a po prawej wzór na **`stride`** oraz podział wierszy na wątki.  
+## Slajd 5 — Budowa aplikacji i podział pracy na wątki (~35 s)
+**Na co wskazać:** schemat 3 projektów po lewej (`GreenScreenApp` → `Cpp` i `Asm`), a potem prawy dolny kafelek o podziale na wątki.  
 **Co mówić:**
-> „Solucja Visual Studio składa się z trzech projektów skonfigurowanych wyłącznie pod x64: aplikacji GUI w C# .NET 8 oraz dwóch natywnych bibliotek DLL podpiętych przez `P/Invoke` z konwencją `extern "C"`. Obie biblioteki kopiują się automatycznie obok pliku `.exe`, więc aplikacja działa samodzielnie poza środowiskiem Visual Studio.  
-> Po prawej stronie widać dwa istotne detale pamięciowe. Po pierwsze, w 24-bitowym BMP każdy wiersz musi być wyrównany do 4 bajtów — stąd wzór na `stride`. Dla przykładu, przy szerokości 1001 pikseli mamy 3003 bajty pikseli i 1 bajt paddingu, którego algorytm nie narusza. Po drugie, przy podziale pracy na `1` do `64` wątków stosuję zrównoważony podział wierszy — pierwsze `remainder` wątków dostaje o jeden wiersz więcej. Każdy wątek pracuje na rozłącznym pasie pamięci, więc nie ma żadnych blokad ani wyścigów.”
+> „Projekt składa się z trzech części w jednej solucji Visual Studio. Główna aplikacja w C# odpowiada za interfejs, wczytywanie plików, wielowątkowość i pomiary czasu. Pod spodem wywołuje jedną z dwóch bibliotek DLL — albo zoptymalizowaną wersję w C++, albo wersję w Asemblerze. Obie biblioteki kopiują się automatycznie obok pliku wykonywalnego, więc program można uruchomić z dowolnego folderu, bez Visual Studio.  
+> Jeśli chodzi o wielowątkowość — obraz dzielimy na równe poziome pasy pomiędzy wybraną liczbę wątków, od 1 do 64. Każdy wątek pracuje na swoim fragmencie obrazu, więc nie wchodzą sobie w drogę i nie potrzebują blokad.”
 
 ---
 
-## Slajd 6 — Matematyka pod spodem (~45 s)
-**Na co wskazać:** główny wzór w granatowej ramce na górze, a następnie prawą kartę z dwoma wzorami z **`vpsubusb`**.  
+## Slajd 6 — Matematyka wykrywania zielonego tła (~40 s)
+**Na co wskazać:** granatowa ramka na górze z dwoma warunkami oraz opisy dwóch suwaków po lewej.  
 **Co mówić:**
-> „Jak wygląda matematyka pod spodem? Zamiast arytmetyki zmiennoprzecinkowej `float`, która mogłaby powodować różnice zaokrągleń między C++ a asemblerem, zastosowałem czysty model całkowitoliczbowy na bajtach `0..255`. Piksel uznajemy za zielone tło wtedy i tylko wtedy, gdy spełnione są dwa warunki jednocześnie: kanał zielony `G` jest co najmniej równy progowi `threshold`, oraz nadwyżka zieleni ponad maksimum z kanałów `R` i `B` przekracza `tolerance`.  
-> Proszę zwrócić uwagę na prawą stronę — w AVX2 instrukcja porównania `vpcmpgtb` działa ze znakiem (`-128..127`), co jest pułapką dla bajtów bez znaku `0..255`. Rozwiązałem to bardzo elegancko za pomocą odejmowania z saturacją bez znaku `vpsubusb`: warunek `G >= threshold` jest równoważny temu, że `vpsubusb(threshold, G) == 0`, a warunek `diff > tolerance` temu, że `vpsubusb(diff, tolerance) != 0`. Dzięki temu nigdy nie dochodzi do przepełnienia i mamy 100% zgodności bit-w-bit w całym zakresie `0..255`.”
+> „Jak działa sam algorytm? Zamiast skomplikowanych przeliczeń na ułamkach, zastosowałem bardzo prosty i szybki model na zwykłych liczbach całkowitych od 0 do 255. Piksel uznajemy za zielone tło, jeśli spełnia dwa warunki naraz:  
+> po pierwsze — kanał zielony musi być wystarczająco jasny, czyli powyżej progu `Threshold`. To chroni ciemne ubrania i cienie przed przypadkowym wycięciem.  
+> Po drugie — zieleń musi wyraźnie przeważać nad czerwienią i niebieskim o wartość suwaka `Tolerance`. To z kolei chroni białe i szare elementy, gdzie wszystkie trzy kolory są do siebie zbliżone.  
+> Dzięki temu, że liczymy na zwykłych liczbach całkowitych, nie ma różnic zaokrągleń — C++ i Asembler dają w stu procentach identyczny obraz.”
 
 ---
 
-## Slajd 7 — Wektoryzacja AVX2 w MASM x64 (~50 s)
-**Na co wskazać:** punkty 1–5 po lewej (szczególnie `vpshufb` i `vpblendvb`), a potem zielony box po prawej (ABI i `vzeroupper`).  
+## Slajd 7 — Jak Asembler (AVX2) przyspiesza przetwarzanie? (~40 s)
+**Na co wskazać:** porównanie „1 piksel naraz” vs „8 pikseli jednocześnie” po lewej oraz zielony kafelek o wielowątkowości po prawej.  
 **Co mówić:**
-> „To serce projektu — implementacja w 64-bitowym asemblerze MASM z rejestrami 256-bitowymi `YMM`. Ponieważ piksel ma 3 bajty, 32 bajty rejestru `YMM` nie dzielą się równo przez 3. Zastosowałem więc przetwarzanie po **8 pikseli, czyli 24 bajty w jednej iteracji**, dzieląc je na dwa 128-bitowe pasy po 4 piksele (po 12 bajtów) ładowane przez `vmovdqu` i `vinserti128` — bez używania wolnych instrukcji `PINSRB` czy `PEXTRB`.  
-> Kluczowy trik jest w kroku drugim: za pomocą `vpshufb` i stałych masek w sekcji `.const` replikuję kanały B, G i R w miejscu trzy razy dla każdego piksela. Dzięki temu obliczona maska logiczna od razu pokrywa wszystkie 3 bajty każdego piksela i jedną instrukcją `vpblendvb` mieszam tło z pierwszym planem — całkowicie bez skoków warunkowych.  
-> Aby nigdy nie wyjść poza bufor pamięci, pętla AVX2 działa dopóki w wierszu zostało co najmniej 28 bajtów, a ostatnie kilka pikseli domyka bezpieczna pętla ogonowa. Oczywiście zachowuję pełne Windows x64 ABI: odkładam nieulotne rejestry `RBX–R13` oraz `XMM6–XMM11` na 16-bajtowo wyrównany stos, nie używam żadnych zmiennych globalnych i na końcu wywołuję `vzeroupper`, aby uniknąć kary wydajnościowej przy powrocie do C#.”
+> „Skąd w ogóle bierze się przyspieszenie w Asemblerze? W klasycznym podejściu procesor bierze jeden piksel, robi zwykłego `if`-a i decyduje, czy wstawić tło, czy obiekt. Przy obrazie Full HD to ponad dwa miliony takich sprawdzeń.  
+> W mojej bibliotece asemblerowej wykorzystałem szerokie, 256-bitowe rejestry wektorowe AVX2. Dzięki temu w jednym kroku pobieram i przetwarzam **8 pikseli jednocześnie**. Zamiast instrukcji warunkowych `if/else` procesor tworzy maskę bitową i jednym ruchem łączy piksele z tła i pierwszego planu. Ostatnie kilka pikseli na końcu wiersza bezpiecznie domyka krótka pętla końcowa, a sam kod nie używa zmiennych globalnych, więc działa stabilnie nawet na 64 wątkach.”
 
 ---
 
-## Slajd 8 — Prezentacja aplikacji: interfejs przetwarzania (~35 s)
-**Na co wskazać:** 3 okna podglądu na zrzucie ekranu, potem przyciski, suwaki `Threshold`/`Tolerance`, przełącznik `C++`/`ASM` i wybór wątków.  
+## Slajd 8 — Prezentacja aplikacji: interfejs użytkownika (~30 s)
+**Na co wskazać:** 3 okna podglądu u góry, potem przyciski, suwaki i wybór wątków na dole.  
 **Co mówić:**
-> „Tak wygląda główne okno działającej aplikacji. U góry mamy trzy skalowalne podglądy: obraz wejściowy z green screenem, nowe tło oraz wynik po podmianie.  
-> W dolnym panelu sterowania użytkownik może wczytać obrazy, regulować suwakami `Threshold` i `Tolerance`, przełączać się między biblioteką C++ `/O2` a ASM AVX2 oraz wybrać od 1 do 64 wątków — przy czym domyślnie aplikacja automatycznie wykrywa liczbę logicznych rdzeni procesora, u mnie jest to 16. Na dole wyświetla się precyzyjny czas samego przetwarzania mierzony przez `Stopwatch`, bez wliczania czasu odczytu z dysku ani rysowania kontrolek.”
+> „Tak wygląda główne okno programu. U góry mamy trzy podglądy: obraz z zielonym tłem, nowe tło i gotowy wynik. Na dole użytkownik wczytuje zdjęcia, dobiera dwa suwaki zieleni, przełącza się między C++ a Asemblerem oraz ustawia liczbę wątków — domyślnie program sam wykrywa, ile wątków ma procesor. Na samym dole wyświetla się dokładny czas samego przetwarzania w milisekundach, bez czasu wczytywania pliku z dysku.”
 
 ---
 
-## Slajd 9 — Prezentacja aplikacji: benchmark i weryfikacja bit-w-bit (~30 s)
-**Na co wskazać:** tabela `DataGridView` z rzeczywistymi pomiarami, przycisk `Eksportuj do CSV` oraz zielony opis `FC /B` po prawej.  
+## Slajd 9 — Moduł benchmarkowy i weryfikacja zgodności (~25 s)
+**Na co wskazać:** tabela wyników i przycisk eksportu do CSV.  
 **Co mówić:**
-> „Druga zakładka to wbudowany moduł benchmarkowy. Jednym kliknięciem uruchamia serię dla 1, 2, 4, 8, 16, 32 i 64 wątków dla obu bibliotek. Zgodnie z dobrą praktyką pomiarową pierwsza iteracja to rozgrzewka nieuwzględniana w wyniku, a następnie uśredniamy 5 kolejnych pomiarów. Wyniki można wyeksportować bezpośrednio do pliku CSV. Również z poziomu GUI możemy jednym przyciskiem zweryfikować zgodność bit-w-bit obu bibliotek.”
+> „W drugiej zakładce zrobiłem automatyczny moduł testowy. Jednym kliknięciem mierzy czas dla 1, 2, 4, 8, 16, 32 i 64 wątków — dla obu bibliotek po kolei. Pierwsze uruchomienie to rozgrzewka, a wynik jest średnią z 5 kolejnych prób. Gotową tabelę można od razu wyeksportować do pliku CSV, a na pierwszej zakładce jednym przyciskiem sprawdzić, czy C++ i Asembler wygenerowały dokładnie ten sam obraz.”
 
 ---
 
-## Slajd 10 — Status prac i DEMO NA ŻYWO (~1,5–2 min)
-**Na co wskazać:** krótko potwierdzić 100% gotowości po lewej, po czym przełączyć się na pulpit (`Alt+Tab`) i uruchomić aplikację.  
-**Co mówić przed przełączeniem:**
-> „Wszystkie założenia projektu zostały zrealizowane w 100%. Przejdę teraz na chwilę do działającej aplikacji, żeby pokazać to na żywo.”
+## Slajd 10 — Status prac i DEMO NA ŻYWO (~1,5 min)
+**Co mówić przed przełączeniem na program:**
+> „Wszystkie założenia projektu są już gotowe, więc pokażę krótko, jak aplikacja działa w praktyce.”
 
-**Dokładna lista kliknięć podczas dema:**
-1. Otwórz folder `bin\x64\Release\` i uruchom `GreenScreenApp.exe` (podkreśl: *„uruchamiam bezpośrednio z Eksploratora, poza Visual Studio, oba pliki DLL leżą obok EXE”*).
-2. Kliknij **Wczytaj Greenscreen** → wybierz `test_images\M_1920x1080_greenscreen.bmp`.
-3. Kliknij **Wczytaj Tło** → wybierz `test_images\M_1920x1080_tlo.bmp`.
-4. Zaznacz **ASM x64 (AVX2)**, kliknij **Przetwórz** → wskaż wynik na 3. podglądzie i czas w ms (ok. `1 ms`).
-5. **Trik z suwakiem `Threshold`:** wskaż ciemnozieloną kulę w prawym dolnym rogu — powiedz: *„Przy progu 100 ten ciemnozielony obiekt zostaje na pierwszym planie. Jeśli zjadę suwakiem Threshold poniżej 70 i kliknę Przetwórz — zostaje wycięty.”* (Potem cofnij `Threshold` na `100`).
-6. Kliknij **Porównaj C++ vs ASM (Weryfikacja bit-w-bit)** → pokaż komunikat **`ZGODNOŚĆ 100% (0 różnic na 6 220 800 bajtów)`**.
-7. *(Opcjonalnie, jeśli prowadzący poprosi o test paddingu)* Wczytaj `Edge_1001x703_greenscreen.bmp` i `Edge_1001x703_tlo.bmp` i ponownie kliknij **Porównaj C++ vs ASM** → `0 różnic`.
-8. Przejdź na zakładkę **Benchmark (1–64 wątki)** i kliknij **Uruchom pełny benchmark** (trwa tylko ok. 2–3 sekundy dla Full HD!) → pokaż wypełnioną tabelę i przycisk **Eksportuj do CSV**.
-9. Wróć do prezentacji (`Alt+Tab`) na Slajd 11.
+**Szybka ścieżka kliknięć (ok. 1,5 min):**
+1. Uruchom `bin\x64\Release\GreenScreenApp.exe` z Eksploratora.
+2. Kliknij **Wczytaj Greenscreen** → `test_images\M_1920x1080_greenscreen.bmp`.
+3. Kliknij **Wczytaj Tło** → `test_images\M_1920x1080_tlo.bmp`.
+4. Zaznacz **ASM x64 (AVX2)** → kliknij **Przetwórz** (pokaż wynik i czas ~1 ms).
+5. *(Fajny efekt na żywo)* Wskaż ciemnozielone kółko w prawym dolnym rogu: zjedź samym suwakiem **Próg zieleni** poniżej `75` (np. na `60`, przy domyślnej tolerancji `35`) i kliknij **Przetwórz** — kółko zniknie. Cofnij suwak na `100`.
+6. Kliknij **Porównaj C++ vs ASM** → pokaż okienko: **ZGODNOŚĆ 100% (0 różnic)**.
+7. Przejdź na zakładkę **Benchmark** → kliknij **Uruchom pełny benchmark** (trwa ok. 2–3 sekundy) i pokaż wypełnioną tabelę.
+8. Wróć do prezentacji (`Alt+Tab`) na Slajd 11.
 
 ---
 
-## Slajd 11 — Zależności czasowe (1/3): 1 wątek dla S, M, L (~40 s)
-**Na co wskazać:** słupki niebieskie (C++) vs zielone (ASM) oraz żółte etykiety przyspieszenia (`2,29×`, `2,33×`, `1,64×`).  
+## Slajd 11 — Zależności czasowe: 1 wątek dla S, M, L (~35 s)
+**Na co wskazać:** niebieskie (C++) vs zielone (ASM) słupki i żółte etykiety przyspieszenia.  
 **Co mówić:**
-> „Przejdźmy do analizy zależności czasowych z pełnych testów dla trzech zestawów danych: S (HD 720p), M (Full HD 1080p) i L (4K UHD).  
-> Na tym wykresie widać czystą wydajność jednego wątku — czyli tam, gdzie najlepiej widać efekt samej wektoryzacji AVX2. W rozdzielczości HD asembler jest **2,29 razy szybszy** (0,51 ms wobec 1,16 ms w C++ `/O2`), a w Full HD **2,33 razy szybszy** (1,19 ms wobec 2,77 ms). W 4K średnia to 1,64× ze względu na pojedynczy systemowy skok czasu w jednej z 5 prób, natomiast mediana dla ASM to 4,76 ms, czyli ponad **2,1× szybciej** niż zoptymalizowany kod kompilatora MSVC `/O2`.”
+> „Przejdźmy do wyników pomiarów dla trzech rozmiarów obrazów: HD, Full HD i 4K.  
+> Na tym wykresie widać porównanie na jednym wątku, czyli czysty efekt optymalizacji w Asemblerze. W rozdzielczości HD i Full HD Asembler jest ponad **2,3 razy szybszy** od zoptymalizowanego C++ — w Full HD schodzimy z 2,77 ms do 1,19 ms. W 4K średnia to 1,64 razy szybciej przez jeden chwilowy skok systemu w trakcie testu, a typowy czas to około 4,7 ms wobec ponad 10 ms w C++, czyli też ponad dwukrotne przyspieszenie.”
 
 ---
 
-## Slajd 12 — Zależności czasowe (2/3): Skalowalność 1–64 wątki (~45 s)
-**Na co wskazać:** lewy wykres (Full HD) i prawy wykres (4K UHD) — pokaż stromy spadek między 1 a 4 wątkami oraz płaskie wypłaszczenie od 4 do 64 wątków.  
+## Slajd 12 — Skalowalność wielowątkowa 1–64 wątki (~35 s)
+**Na co wskazać:** spadek między 1 a 4 wątkami oraz płaską linię od 4 do 64 wątków na obu wykresach.  
 **Co mówić:**
-> „Zobaczmy teraz, jak obie biblioteki skalują się od 1 do 64 wątków dla Full HD po lewej i 4K po prawej.  
-> Między 1 a 4 wątkami obserwujemy bardzo wyraźne przyspieszenie — w Full HD schodzimy poniżej 1 milisekundy, a w 4K do około 4,1 milisekundy, co teoretycznie odpowiada ponad 240 klatkom na sekundę.  
-> Co jednak najciekawsze: od 4 wątków w górę krzywe dla C++ i ASM zlewają się w płaskie plateau, a przy 32 i 64 wątkach czas przestaje spadać — a momentami nawet rośnie. Dlaczego tak się dzieje? Wyjaśnia to kolejny slajd.”
+> „Tutaj widać, jak zmienia się czas przy zwiększaniu liczby wątków od 1 do 64 — po lewej Full HD, po prawej 4K.  
+> Między 1 a 4 wątkami czas wyraźnie spada — w Full HD poniżej 1 milisekundy, a w 4K do około 4 milisekund. Powyżej 4 wątków wykresy obu bibliotek praktycznie się spłaszczają, a przy 32 i 64 wątkach zysku już nie ma, czasem widać nawet lekkie spowolnienie. Dlaczego tak się dzieje — wyjaśniam na kolejnym slajdzie.”
 
 ---
 
-## Slajd 13 — Zależności czasowe (3/3): Tabela i analiza Memory Wall (~45 s)
-**Na co wskazać:** wartości dla 4–16 wątków w tabeli po lewej, a potem punkty 1–3 w niebieskiej ramce po prawej.  
+## Slajd 13 — Zestawienie liczbowe i bariera pamięci RAM (~40 s)
+**Na co wskazać:** tabela po lewej (wiersze 4–16 wątków) i niebieski kafelek po prawej.  
 **Co mówić:**
-> „Zjawisko, które przed chwilą zobaczyliśmy, to klasyczny **Memory Wall**, czyli bariera przepustowości pamięci RAM. Algorytm Chroma Key ma bardzo niską intensywność arytmetyczną — wykonuje zaledwie kilka operacji na piksel, ale w 4K musi przesłać przez pamięć prawie 75 MB danych. Czas ~4,1 ms oznacza efektywną przepustowość rzędu **18,2 GB/s**, co praktycznie wysyca magistralę pamięci.  
-> Tutaj bardzo dobrze widać praktyczną przewagę asemblera AVX2: ponieważ jest ponad dwukrotnie szybszy na jednym wątku, potrafi wysycić pamięć RAM już przy **1–2 wątkach**, podczas gdy C++ potrzebuje do tego 4 wątków. W realnej aplikacji (np. podczas streamingu) oznacza to, że ASM zostawia więcej wolnych rdzeni dla enkodera wideo i interfejsu. Z kolei powyżej 16 wątków (liczby logicznych rdzeni mojego CPU) dochodzi narzut przełączania kontekstów i prawo Amdahla.”
+> „Ten płaski odcinek wykresu to bardzo ciekawe zjawisko — tzw. bariera pamięci RAM (*Memory Wall*). Nasz algorytm wykonuje mało obliczeń na jeden piksel, ale w 4K musi przesłać przez pamięć prawie 75 megabajtów danych. Czas około 4 milisekund oznacza, że dobijamy do realnej przepustowości pamięci RAM komputera, więc dodawanie kolejnych wątków nie przyspiesza już pracy.  
+> W praktyce świetnie widać tu jednak zaletę Asemblera: osiąga on tę maksymalną prędkość już przy **1–2 wątkach**, podczas gdy C++ potrzebuje do tego 4 wątków. Dzięki temu w realnej aplikacji zostaje więcej wolnych rdzeni procesora na inne zadania. Z kolei powyżej 16 wątków — czyli liczby wątków mojego procesora — dochodzi już narzut przełączania zadań przez system.”
 
 ---
 
-## Slajd 14 — Podsumowanie i wnioski (~30 s)
-**Na co wskazać:** 4 kafelki wniosków, a na koniec dolny pasek z podziękowaniem.  
+## Slajd 14 — Podsumowanie i wnioski (~25 s)
+**Na co wskazać:** 4 kafelki wniosków.  
 **Co mówić:**
-> „Podsumowując: udało się zbudować kompletną aplikację x64 w pełni zgodną ze specyfikacją, z zerową liczbą różnic bit-w-bit między C++ i MASM AVX2. Ręczna wektoryzacja 256-bitowa dała ponad dwukrotne przyspieszenie na pojedynczym wątku nawet względem flagi `/O2`, a testy wielowątkowe świetnie pokazały granicę wyznaczaną przez przepustowość pamięci RAM.  
-> Jako naturalny kierunek dalszego rozwoju widzę dodanie miękkiego kluczowania krawędzi (tzw. alpha matting), redukcji zielonej poświaty (spill suppression) oraz podpięcie strumienia wideo na żywo z kamery.  
-> Dziękuję bardzo za uwagę i chętnie odpowiem na Państwa pytania.”
+> „Podsumowując: aplikacja działa stabilnie, daje w stu procentach identyczne wyniki w C++ i w Asemblerze, a ręczna wektoryzacja AVX2 przyniosła ponad dwukrotne przyspieszenie na jednym wątku. Testy pokazały też bardzo wyraźnie, że przy przetwarzaniu dużych obrazów kluczowa jest nie tylko moc obliczeniowa procesora, ale też przepustowość pamięci RAM.  
+> W przyszłości projekt można łatwo rozwinąć o podgląd na żywo z kamery internetowej czy łagodne wygładzanie krawędzi wokół postaci. Dziękuję bardzo za uwagę i zapraszam do pytań.”
 
 ---
 
-## Ściągawka: Najczęstsze pytania prowadzących i gotowe odpowiedzi
+## Ściągawka awaryjna (TYLKO gdyby prowadzący sam dopytał o szczegóły z kodu ASM)
 
-1. **„Dlaczego użyłeś `vpsubusb` + `vpcmpeqb` zamiast `vpcmpgtb`?”**  
-   *Odpowiedź:* W AVX2 `vpcmpgtb` porównuje bajty **ze znakiem** (`-128..127`), więc dla wartości `>= 128` dałoby błędny wynik (wymagałoby dodatkowego `vpxor` z `0x80`). Natomiast odejmowanie z saturacją bez znaku `vpsubusb` naturalnie obsługuje pełny zakres `0..255` i nigdy nie ulega przepełnieniu.
-
-2. **„Jak poradziłeś sobie z 3 bajtami na piksel w 32-bajtowych rejestrach `YMM`?”**  
-   *Odpowiedź:* Przetwarzam po 8 pikseli (24 bajty) na iterację: dolne 128 bitów `YMM` dostaje 4 piksele (12 B), górne 128 bitów kolejne 4 piksele (12 B) za pomocą `vmovdqu` + `vinserti128`. Dzięki temu `vpshufb` (który działa niezależnie w obu 128-bitowych połówkach) replikuje B, G i R w miejscu, bez użycia wolnych instrukcji `PINSRB`/`PEXTRB`.
-
-3. **„Czy nie wychodzisz poza bufor na końcu wiersza, skoro ładujesz po 16 bajtów?”**  
-   *Odpowiedź:* Nie — pętla główna AVX2 wykonuje się wyłącznie dopóki w bieżącym wierszu zostało co najmniej **28 bajtów** danych pikseli (`width * 3 - offset >= 28`). Ostatnie mniej niż 10 pikseli obsługuje bezpieczna pętla skalarna po 3 bajty, dzięki czemu nigdy nie czytamy poza bufor ani nie naruszamy bajtów paddingu.
-
-4. **„Po co jest `vzeroupper` na końcu procedury ASM?”**  
-   *Odpowiedź:* Przełącza stan procesora z 256-bitowego AVX z powrotem do czystego 128-bitowego SSE, eliminując kilkudziesięciocyklową karę wydajnościową (*AVX-SSE transition penalty*) po powrocie do kodu zarządzanego w C#/.NET.
-
-5. **„Czy procedura ASM jest bezpieczna dla 64 wątków?”**  
-   *Odpowiedź:* Tak — nie ma ani jednej modyfikowalnej zmiennej globalnej (w sekcji `.const` są tylko stałe maski read-only), każdy wątek operuje na rozłącznych wierszach obrazu, a wszystkie rejestry nieulotne (`RBX, RSI, RDI, R12, R13` oraz `XMM6–XMM11`) są zapisywane i odtwarzane ze stosu wyrównanego do 16 bajtów.
-
-6. **„Dlaczego przy 16 czy 64 wątkach ASM nie jest już 2× szybszy od C++?”**  
-   *Odpowiedź:* Bo algorytm jest ograniczony przepustowością pamięci RAM (*memory-bound*) — przy 4K przesyłamy 74,65 MB na klatkę i już 2–4 wątki wysycają magistralę (~18 GB/s). Zaletą ASM w tym trybie jest to, że osiąga pełną przepustowość przy mniejszej liczbie rdzeni.
+* **Jakich instrukcji wektorowych użyłeś?**  
+  Rejestry 256-bitowe `YMM` (AVX2): ładowanie 2×128 bitów (`vmovdqu` + `vinserti128`), rozdzielenie kanałów B/G/R przez `vpshufb`, odejmowanie z nasyceniem `vpsubusb`, porównania `vpcmpeqb` i mieszanie maską przez `vpblendvb` — bez wolnych `PINSRB`/`PEXTRB`.
+* **Jak rozwiązałeś porównanie bajtów bez znaku `0..255`?**  
+  Zamiast `vpcmpgtb` (które działa ze znakiem `-128..127`) użyłem odejmowania z saturacją bez znaku `vpsubusb` + sprawdzenia zera przez `vpcmpeqb` — działa bez przepełnień w całym zakresie `0..255`.
+* **Czy kod jest bezpieczny pod Windows x64 ABI i dla 64 wątków?**  
+  Tak: zachowuję rejestry nieulotne (`RBX, RSI, RDI, R12, R13`, `XMM6–XMM11`) na stosie wyrównanym do 16 bajtów, nie używam zmiennych globalnych, a przed `ret` wywołuję `vzeroupper`.
+* **Jak obsługujesz koniec wiersza i padding BMP?**  
+  Pętla AVX2 działa dopóki zostało co najmniej 28 bajtów pikseli w wierszu, a ostatnie piksele domyka bezpieczna pętla skalarna — bez wychodzenia poza bufor i bez ruszania bajtów paddingu (`FC /B` = 0 różnic nawet dla `1001×703`).
