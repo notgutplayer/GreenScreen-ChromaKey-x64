@@ -1,0 +1,55 @@
+name: Build & Verify (Release x64)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-verify:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup MSBuild (Visual Studio)
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Build GreenScreenCpp (Release | x64, /O2)
+        shell: pwsh
+        run: |
+          msbuild GreenScreenCpp\GreenScreenCpp.vcxproj /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:SolutionDir="${{ github.workspace }}\" /v:minimal
+
+      - name: Build GreenScreenAsm (Release | x64, MASM AVX2)
+        shell: pwsh
+        run: |
+          msbuild GreenScreenAsm\GreenScreenAsm.vcxproj /t:Rebuild /p:Configuration=Release /p:Platform=x64 /p:SolutionDir="${{ github.workspace }}\" /v:minimal
+
+      - name: Build GreenScreenApp (.NET 8 WinForms | x64)
+        shell: pwsh
+        run: |
+          dotnet build GreenScreenApp\GreenScreenApp.csproj -c Release -p:Platform=x64 -v minimal
+
+      - name: Run bit-exact verification (C++ vs ASM AVX2)
+        shell: pwsh
+        run: |
+          $verifyDir = Join-Path $env:RUNNER_TEMP "greenscreen_verify"
+          $exe = Join-Path "${{ github.workspace }}" "bin\x64\Release\GreenScreenApp.exe"
+          $proc = Start-Process -FilePath $exe -ArgumentList "--verify", "`"$verifyDir`"" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            if (Test-Path "$verifyDir\verify_error.txt") { Get-Content "$verifyDir\verify_error.txt" }
+            throw "Verification failed with exit code $($proc.ExitCode)"
+          }
+          Get-Content "$verifyDir\verify_ok.txt"
+          cmd /c "fc /b `"$verifyDir\out_cpp_1920x1080.bmp`" `"$verifyDir\out_asm_1920x1080.bmp`""
+          if ($LASTEXITCODE -ne 0) { throw "FC /B mismatch on 1920x1080" }
+          cmd /c "fc /b `"$verifyDir\out_cpp_1001x703.bmp`" `"$verifyDir\out_asm_1001x703.bmp`""
+          if ($LASTEXITCODE -ne 0) { throw "FC /B mismatch on 1001x703" }
