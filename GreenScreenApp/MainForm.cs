@@ -54,8 +54,8 @@ internal sealed class MainForm : Form
     public MainForm()
     {
         Text = "Green Screen / Chroma Key Remover — C++ (/O2) vs ASM x64 (AVX2)";
-        MinimumSize = new Size(1160, 760);
-        Size = new Size(1280, 820);
+        MinimumSize = new Size(960, 620);
+        Size = new Size(1180, 700);
         StartPosition = FormStartPosition.CenterScreen;
         Font = new Font("Segoe UI", 9.5f);
         BackColor = Color.FromArgb(245, 247, 250);
@@ -84,16 +84,18 @@ internal sealed class MainForm : Form
             Text = "Green Screen / Chroma Key Remover (x64 • 24-bit BGR • C++ /O2 vs MASM AVX2)",
             ForeColor = Color.White,
             Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-            AutoSize = true,
-            Location = new Point(14, 11)
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
         };
         var lblCpu = new Label
         {
             Text = $"Wątki logiczne CPU: {Environment.ProcessorCount}",
             ForeColor = Color.FromArgb(170, 200, 230),
-            AutoSize = true,
-            Anchor = AnchorStyles.Top | AnchorStyles.Right,
-            Location = new Point(header.Width - 190, 14)
+            AutoSize = false,
+            Width = 230,
+            Dock = DockStyle.Right,
+            TextAlign = ContentAlignment.MiddleRight
         };
         header.Controls.Add(lblTitle);
         header.Controls.Add(lblCpu);
@@ -143,15 +145,15 @@ internal sealed class MainForm : Form
             ColumnCount = 2,
             RowCount = 4
         };
-        ctrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55f));
-        ctrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45f));
-        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 44f));
-        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
-        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 52f));
+        ctrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52f));
+        ctrlGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48f));
+        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
+        ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Absolute, 48f));
         ctrlGrid.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
         // Row 0: Action buttons
-        var btnFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = false, AutoSize = false };
+        var btnFlow = new FlowLayoutPanel { Dock = DockStyle.Fill, WrapContents = true, AutoSize = true };
         var btnLoadFg = CreateButton("Wczytaj Greenscreen", Color.FromArgb(45, 95, 165), Color.White);
         var btnLoadBg = CreateButton("Wczytaj Tło", Color.FromArgb(45, 95, 165), Color.White);
         var btnProcess = CreateButton("Przetwórz", Color.FromArgb(16, 124, 65), Color.White);
@@ -175,15 +177,18 @@ internal sealed class MainForm : Form
         ctrlGrid.Controls.Add(CreateSliderPanel("Tolerancja zieleni (Tolerance, 0–255):", _tbTolerance, _lblToleranceVal), 0, 2);
 
         // Row 1 Right: Library RadioButtons
-        var libPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8, 10, 0, 0) };
-        libPanel.Controls.Add(new Label { Text = "Biblioteka DLL:", AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Margin = new Padding(0, 3, 10, 0) });
+        var libPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12, 8, 0, 0), WrapContents = false };
+        libPanel.Controls.Add(new Label { Text = "Biblioteka DLL:", AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Margin = new Padding(0, 5, 10, 0) });
+        _rbCpp.Margin = new Padding(0, 3, 12, 0);
+        _rbAsm.Margin = new Padding(0, 3, 0, 0);
         libPanel.Controls.Add(_rbCpp);
         libPanel.Controls.Add(_rbAsm);
         ctrlGrid.Controls.Add(libPanel, 1, 1);
 
         // Row 2 Right: Thread count + preset buttons
-        var threadPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(8, 8, 0, 0), WrapContents = false };
-        threadPanel.Controls.Add(new Label { Text = "Wątki (1–64):", AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Margin = new Padding(0, 4, 6, 0) });
+        var threadPanel = new FlowLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(12, 6, 0, 0), WrapContents = false };
+        threadPanel.Controls.Add(new Label { Text = "Wątki (1–64):", AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold), Margin = new Padding(0, 6, 8, 0) });
+        _numThreads.Margin = new Padding(0, 3, 6, 0);
         threadPanel.Controls.Add(_numThreads);
         foreach (int preset in BenchmarkRunner.ThreadCounts)
         {
@@ -191,11 +196,13 @@ internal sealed class MainForm : Form
             var btnPreset = new Button
             {
                 Text = p.ToString(CultureInfo.InvariantCulture),
-                Width = 34,
-                Height = 26,
+                AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                MinimumSize = new Size(42, 28),
                 FlatStyle = FlatStyle.Flat,
                 BackColor = Color.FromArgb(236, 240, 246),
-                Margin = new Padding(3, 1, 0, 0)
+                Padding = new Padding(4, 0, 4, 0),
+                Margin = new Padding(3, 2, 0, 0)
             };
             btnPreset.Click += (_, _) => _numThreads.Value = p;
             threadPanel.Controls.Add(btnPreset);
@@ -256,12 +263,31 @@ internal sealed class MainForm : Form
     private static Control CreateSliderPanel(string labelText, TrackBar trackBar, Label valueLabel)
     {
         var panel = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1 };
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 235f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         panel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-        panel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42f));
+        panel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var lbl = new Label { Text = labelText, AutoSize = true, Anchor = AnchorStyles.Left };
+        var lbl = new Label
+        {
+            Text = labelText,
+            AutoSize = true,
+            MinimumSize = new Size(255, 0),
+            Anchor = AnchorStyles.Left,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0, 0, 6, 0)
+        };
+        valueLabel.AutoSize = true;
+        valueLabel.MinimumSize = new Size(48, 0);
         valueLabel.Anchor = AnchorStyles.Left;
+        valueLabel.TextAlign = ContentAlignment.MiddleLeft;
+        valueLabel.Margin = new Padding(6, 0, 8, 0);
+
+        trackBar.Dock = DockStyle.None;
+        trackBar.TickStyle = TickStyle.None;
+        trackBar.AutoSize = false;
+        trackBar.Height = 28;
+        trackBar.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        trackBar.Margin = new Padding(0, 6, 0, 0);
 
         panel.Controls.Add(lbl, 0, 0);
         panel.Controls.Add(trackBar, 1, 0);

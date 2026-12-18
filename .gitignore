@@ -1,6 +1,7 @@
 # Visual Studio / MSBuild / .NET build outputs
 bin/
 obj/
+build/
 .vs/
 x64/
 Debug/
@@ -17,9 +18,17 @@ Release/
 *.tlog
 *.log
 
+# Local packaging & course materials (kept locally, excluded from public repo)
+do_wyslania/
+*.zip
+Karta_projektu_JA_LaTeX__1_ (2) (1).pdf
+specyfikacja_projektu_dla_antigravity.md
+Skrypt_prezentacji_JA.md
+Prezentacja_GreenScreen_JA.pptx
+
 # Temporary verification BMPs (reproducible via GreenScreenApp.exe --verify)
 benchmarks/*.bmp
 benchmarks/verify_*.txt
 
-# Large 4K BMPs (optional - reproducible via test generator; S, M and Edge sets remain tracked)
+# Large 4K BMPs (reproducible via test generator; S, M, and Edge sets remain tracked)
 test_images/L_3840x2160_*.bmp
